@@ -7,8 +7,9 @@
 #   stop_watch.sh stop                   # stop watching, when done with the phone
 #
 # Stop gesture: volume up-down-up-down within 3 seconds. The power button is
-# left alone, so locking the phone doesn't cancel Claude. The gesture cancels what Claude is doing on the phone: it kills the running phone
-# commands and writes the cancel file, so the PreToolUse hook (stop_hook.sh)
+# left alone, so locking the phone doesn't cancel Claude. The gesture cancels
+# what Claude is doing on the phone: it kills the running phone commands and
+# writes the cancel file, so the PreToolUse hook (stop_hook.sh)
 # refuses the next phone command once, telling Claude why. Nothing stays
 # blocked.
 #

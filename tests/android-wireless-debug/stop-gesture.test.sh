@@ -260,12 +260,12 @@ watch_ stop
 check "reused pid: stop spares that process" alive "$(kill -0 $other 2>/dev/null && echo alive || echo dead)"
 kill $other 2>/dev/null
 
-# Some touchscreens declare KEY_POWER (double-tap-to-wake drivers). They must
+# Some touchscreens declare keys (double-tap-to-wake drivers). They must
 # never be watched: their stream would carry every touch.
 watch_ stop; rm -rf "$AWD_STATE_DIR"; : > "$FAKE_LOG"
-sed 's/KEY_WAKEUP/KEY_POWER /' "$FIX/getevent-pl.txt" > "$TMP/touch-power.txt"
-FAKE_PL=$TMP/touch-power.txt FAKE_HOLD=1 watch_ start 28; settle
-check "touchscreen with KEY_POWER not watched" none "$(grep 'getevent -lt' "$FAKE_LOG" | grep -oE 'event[78]' | head -1 | grep . || echo none)"
+sed 's/KEY_WAKEUP/KEY_VOLUMEUP /' "$FIX/getevent-pl.txt" > "$TMP/touch-volume.txt"
+FAKE_PL=$TMP/touch-volume.txt FAKE_HOLD=1 watch_ start 28; settle
+check "touchscreen with a volume key not watched" none "$(grep 'getevent -lt' "$FAKE_LOG" | grep -oE 'event[78]' | head -1 | grep . || echo none)"
 check "volume devices still watched"        yes  "$(grep 'getevent -lt' "$FAKE_LOG" | grep -q 'event0 .*event4\|event4 .*event0' && echo yes)"
 check "power-only device not watched"       none "$(grep 'getevent -lt' "$FAKE_LOG" | grep -q 'event3' && echo watched || echo none)"
 

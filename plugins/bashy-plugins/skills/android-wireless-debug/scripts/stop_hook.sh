@@ -96,7 +96,7 @@ if mv "$STATE/cancel" "$taken" 2>/dev/null; then
   fi
 fi
 
-# The phone has no button devices: no gesture to watch for.
+# The phone has no volume input devices: no gesture to watch for.
 [ -f "$STATE/unavailable" ] && exit 0
 # The skill was never used on this machine: nothing to enforce.
 [ -f "$ENABLED" ] || exit 0
