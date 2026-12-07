@@ -89,7 +89,6 @@ if mv "$STATE/cancel" "$taken" 2>/dev/null; then
   case "$FRESH" in ''|*[!0-9]*) FRESH=60 ;; esac
   if [ $(( $(date +%s) - 10#$epoch )) -le "$FRESH" ]; then
     case "$reason" in
-      power)           how="pressed the power button" ;;
       volume-sequence) how="pressed volume up-down-up-down" ;;
       *)               how="cancelled ($reason)" ;;
     esac

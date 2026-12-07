@@ -77,19 +77,15 @@ start() {  # start <fixture...>: a fresh session on a live phone replaying fixtu
 # cancelled <command>: the decision for <command> right after a fresh cancel.
 cancelled() {
   mkdir -p "$AWD_STATE_DIR"
-  printf 'reason=power\ntime=12:00:00\nepoch=%s\n' "$(date +%s)" > "$AWD_STATE_DIR/cancel"
+  printf 'reason=volume-sequence\ntime=12:00:00\nepoch=%s\n' "$(date +%s)" > "$AWD_STATE_DIR/cancel"
   local out; out=$(hook "$1"); rm -f "$AWD_STATE_DIR/cancel"
   # A refusal must be the cancel's, not some other.
   case "$out" in deny:CANCELLED*) echo deny ;; deny*) echo "other-deny" ;; *) echo "${out%%:*}" ;; esac
 }
 
-# A gesture cancels: the next phone command is refused once, then allowed.
+# The power button doesn't cancel: locking the phone must not stop Claude.
 start "$FIX/power.txt"
-out=$(hook "$TAP")
-check "power press refuses the next command" deny "${out%%:*}"
-check "reason names the power press"      yes  "$(grep -q 'power button' <<<"$out" && echo yes)"
-check "reason says nothing stays blocked" yes  "$(grep -q 'not blocked' <<<"$out" && echo yes)"
-check "after that one refusal: allowed"  allow "$(decision "$TAP")"
+check "power press: adb allowed"         allow "$(decision "$TAP")"
 
 start
 check "no presses: adb allowed"          allow "$(decision "$TAP")"
@@ -101,6 +97,7 @@ start "$FIX/volume-sequence.txt"
 out=$(hook "$TAP")
 check "volume up-down-up-down refuses the next command" deny "${out%%:*}"
 check "reason names the volume sequence"  yes  "$(grep -q 'volume' <<<"$out" && echo yes)"
+check "reason says nothing stays blocked" yes  "$(grep -q 'not blocked' <<<"$out" && echo yes)"
 check "volume cancel: then allowed"       allow "$(decision "$TAP")"
 
 # Variants of the real volume capture.
@@ -134,21 +131,21 @@ for c in './gradlew installDebug' './gradlew connectedDebugAndroidTest' 'scrcpy 
 done
 check "cancel: gradle build allowed"       allow "$(cancelled './gradlew assembleDebug')"
 check "cancel: plugin paths and names fine" allow "$(cancelled 'cat plugins/bashy-plugins/docs/android-wireless-debug.md; git commit -m "android-wireless-debug 1.3.0"')"
-mkdir -p "$AWD_STATE_DIR"; printf 'reason=power\ntime=x\nepoch=%s\n' "$(date +%s)" > "$AWD_STATE_DIR/cancel"
+mkdir -p "$AWD_STATE_DIR"; printf 'reason=volume-sequence\ntime=x\nepoch=%s\n' "$(date +%s)" > "$AWD_STATE_DIR/cancel"
 decision 'git status' >/dev/null
 check "a non-phone command keeps the cancel for the next phone one" deny "$(decision "$TAP")"
 
 # A cancel is news only briefly: one from long ago isn't reported.
-mkdir -p "$AWD_STATE_DIR"; printf 'reason=power\ntime=x\nepoch=%s\n' "$(( $(date +%s) - 3600 ))" > "$AWD_STATE_DIR/cancel"
+mkdir -p "$AWD_STATE_DIR"; printf 'reason=volume-sequence\ntime=x\nepoch=%s\n' "$(( $(date +%s) - 3600 ))" > "$AWD_STATE_DIR/cancel"
 check "an hour-old cancel: allowed"        allow "$(decision "$TAP")"
 check "an hour-old cancel is cleared"      gone "$([ -f "$AWD_STATE_DIR/cancel" ] && echo kept || echo gone)"
 # A cancel from an earlier connection is dropped on reconnect, as is 1.2.x's stop.
-printf 'reason=power\ntime=x\nepoch=%s\n' "$(( $(date +%s) - 3600 ))" > "$AWD_STATE_DIR/cancel"; : > "$AWD_STATE_DIR/stop"
+printf 'reason=volume-sequence\ntime=x\nepoch=%s\n' "$(( $(date +%s) - 3600 ))" > "$AWD_STATE_DIR/cancel"; : > "$AWD_STATE_DIR/stop"
 FAKE_HOLD=1 watch_ start 28; settle
 check "reconnect drops a stale cancel"     gone "$([ -f "$AWD_STATE_DIR/cancel" ] && echo kept || echo gone)"
 check "after reconnect: allowed"          allow "$(decision "$TAP")"
 # Claude may reconnect because the cancel killed its command: it must still hear.
-printf 'reason=power\ntime=x\nepoch=%s\n' "$(date +%s)" > "$AWD_STATE_DIR/cancel"
+printf 'reason=volume-sequence\ntime=x\nepoch=%s\n' "$(date +%s)" > "$AWD_STATE_DIR/cancel"
 FAKE_HOLD=1 watch_ start 28; settle
 check "reconnect keeps a fresh cancel"      deny "$(decision "$TAP")"
 # 1.3.0 has no lasting stop: a leftover 1.2.x stop file changes nothing.
@@ -157,7 +154,7 @@ check "a leftover stop file has no effect" allow "$(decision "$TAP")"
 rm -f "$AWD_STATE_DIR/stop"
 # A malformed cancel file neither crashes the hook nor runs anything.
 for e in abc 0099 '1+1' 'FRESH[$(touch '"$TMP"'/pwned)]' ''; do
-  printf 'reason=power\ntime=x\nepoch=%s\n' "$e" > "$AWD_STATE_DIR/cancel"
+  printf 'reason=volume-sequence\ntime=x\nepoch=%s\n' "$e" > "$AWD_STATE_DIR/cancel"
   check "malformed epoch [$e]: allowed"     allow "$(decision "$TAP" 2>&1)"
 done
 check "malformed epoch runs nothing"        none "$([ -e "$TMP/pwned" ] && echo ran || echo none)"
@@ -167,7 +164,7 @@ check "reconnect removes the old stop file" gone "$([ -f "$AWD_STATE_DIR/stop" ]
 
 # A stop cuts short a batch that is already running.
 watch_ stop; rm -rf "$AWD_STATE_DIR"
-FAKE_HOLD=1 FAKE_DELAY=1.5 FAKE_EVENTS="$FIX/power.txt" watch_ start 28
+FAKE_HOLD=1 FAKE_DELAY=1.5 FAKE_EVENTS="$FIX/volume-sequence.txt" watch_ start 28
 adb -t 28 shell 'input tap 1 1; sleep 0.5; input tap 2 2' & batch=$!
 bash -c 'sleep 5; : adb -t 28 shell input tap 1 1' & bystander=$!   # only mentions adb
 settle 2.5
@@ -180,7 +177,7 @@ kill $batch 2>/dev/null
 # Commands that name the phone by serial, or by nothing, are cut short too
 # (an `adb -s ip:port install` once ran on after a press); another device's are not.
 watch_ stop; rm -rf "$AWD_STATE_DIR"
-FAKE_HOLD=1 FAKE_DELAY=1.5 FAKE_EVENTS="$FIX/power.txt" watch_ start 28
+FAKE_HOLD=1 FAKE_DELAY=1.5 FAKE_EVENTS="$FIX/volume-sequence.txt" watch_ start 28
 adb -s 100.1.2.3:54321 install -r app.apk & by_serial=$!
 adb install -r app.apk & no_selector=$!
 adb -s 10.9.9.9:5555 shell input tap 1 1 & other_device=$!
@@ -193,7 +190,7 @@ kill $by_serial $no_selector $other_device 2>/dev/null
 # A stop also ends the script that sent the batch, so its later adb lines
 # never run.
 watch_ stop; rm -rf "$AWD_STATE_DIR"; : > "$FAKE_LOG"
-FAKE_HOLD=1 FAKE_DELAY=1.5 FAKE_EVENTS="$FIX/power.txt" watch_ start 28
+FAKE_HOLD=1 FAKE_DELAY=1.5 FAKE_EVENTS="$FIX/volume-sequence.txt" watch_ start 28
 bash -c 'adb -t 28 shell input tap 1 1; adb -t 28 shell input text after-stop' & script=$!
 settle 2.5
 check "stop ends the rest of the script"    none "$(grep -q 'after-stop' "$FAKE_LOG" && echo ran || echo none)"
@@ -224,8 +221,8 @@ check "shot.sh full is byte-identical"      same "$(cmp -s "$TMP/f.png" "$FAKE_P
 # /proc/uptime counts deep sleep and getevent's clock does not, so on a real
 # phone uptime runs far ahead of event stamps (S25: 83567 vs ~60499).
 # Presses must still count.
-FAKE_UPTIME=83567.29 start "$FIX/power.txt"
-check "uptime ahead of the event clock: power still cancels" deny "$(decision "$TAP")"
+FAKE_UPTIME=83567.29 start "$FIX/volume-sequence.txt"
+check "uptime ahead of the event clock: volume still cancels" deny "$(decision "$TAP")"
 
 # No watcher: phone commands are refused until Claude reconnects, which
 # restarts it, so the gesture always works.
@@ -247,7 +244,7 @@ check "watcher down: if connecting fails, tell the user" yes "$(grep -q 'stop an
 FAKE_HOLD=1 watch_ start 28; settle
 check "reconnect: adb allowed again"      allow "$(decision "$TAP")"
 
-# A phone without power/volume input devices: no gesture.
+# A phone without volume input devices: no gesture.
 watch_ stop; rm -rf "$AWD_STATE_DIR"
 grep -v -E 'KEY_POWER|KEY_VOLUME' "$FIX/getevent-pl.txt" > "$TMP/no-buttons.txt"
 out=$(FAKE_PL=$TMP/no-buttons.txt FAKE_HOLD=1 bash "$SCRIPTS/stop_watch.sh" start 28 2>&1); settle
@@ -269,7 +266,8 @@ watch_ stop; rm -rf "$AWD_STATE_DIR"; : > "$FAKE_LOG"
 sed 's/KEY_WAKEUP/KEY_POWER /' "$FIX/getevent-pl.txt" > "$TMP/touch-power.txt"
 FAKE_PL=$TMP/touch-power.txt FAKE_HOLD=1 watch_ start 28; settle
 check "touchscreen with KEY_POWER not watched" none "$(grep 'getevent -lt' "$FAKE_LOG" | grep -oE 'event[78]' | head -1 | grep . || echo none)"
-check "button devices still watched"        yes  "$(grep 'getevent -lt' "$FAKE_LOG" | grep -q 'event3' && echo yes)"
+check "volume devices still watched"        yes  "$(grep 'getevent -lt' "$FAKE_LOG" | grep -q 'event0 .*event4\|event4 .*event0' && echo yes)"
+check "power-only device not watched"       none "$(grep 'getevent -lt' "$FAKE_LOG" | grep -q 'event3' && echo watched || echo none)"
 
 # One watcher per state dir: stopping one leaves another session's alone.
 start; other_state=$TMP/other-state

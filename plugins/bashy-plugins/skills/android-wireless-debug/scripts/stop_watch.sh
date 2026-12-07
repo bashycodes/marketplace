@@ -6,8 +6,8 @@
 #   stop_watch.sh status                 # watching | not running | unavailable
 #   stop_watch.sh stop                   # stop watching, when done with the phone
 #
-# Stop gesture: a power press, or volume up-down-up-down within 3 seconds.
-# Either cancels what Claude is doing on the phone: it kills the running phone
+# Stop gesture: volume up-down-up-down within 3 seconds. The power button is
+# left alone, so locking the phone doesn't cancel Claude. The gesture cancels what Claude is doing on the phone: it kills the running phone
 # commands and writes the cancel file, so the PreToolUse hook (stop_hook.sh)
 # refuses the next phone command once, telling Claude why. Nothing stays
 # blocked.
@@ -49,7 +49,6 @@ detect() {
     function stamp() { match($0, /[0-9]+\.[0-9]+/); return substr($0, RSTART, RLENGTH) + 0 }
     { sub(/\r$/, "") }
     $NF != "DOWN" || $(NF-2) != "EV_KEY" { next }
-    $(NF-1) == "KEY_POWER" { print "power"; fflush(); n = 0; next }
     $(NF-1) == "KEY_VOLUMEUP" || $(NF-1) == "KEY_VOLUMEDOWN" {
       # keep the last four volume presses: key[1..4], at[1..4]
       if (n == 4) { for (i = 1; i < 4; i++) { key[i] = key[i+1]; at[i] = at[i+1] }; n = 3 }
@@ -134,15 +133,15 @@ run() {  # run <state_dir> <transport_id> <device...>
   [ "$(cat "$STATE/watcher.pid" 2>/dev/null)" = "$$" ] && rm -f "$STATE/watcher.pid"
 }
 
-# Event devices that report a power or volume key, from `getevent -pl`.
-# Touch devices are skipped even if they declare KEY_POWER (some
+# Event devices that report a volume key, from `getevent -pl`.
+# Touch devices are skipped even if they declare a key (some
 # double-tap-to-wake drivers do): their stream would carry every touch.
 # Fails if the phone listed no input devices at all, i.e. it was not reached.
 button_devices() {
   adb -t "$1" shell getevent -pl 2>/dev/null | tr -d '\r' | awk '
     function flush() { if (dev != "" && keys && !touch) print dev }
     /^add device/ { flush(); dev = $NF; keys = touch = 0; seen = 1; next }
-    /KEY_POWER|KEY_VOLUMEUP|KEY_VOLUMEDOWN/ { keys = 1 }
+    /KEY_VOLUMEUP|KEY_VOLUMEDOWN/ { keys = 1 }
     /ABS_MT_POSITION|BTN_TOUCH|INPUT_PROP_DIRECT|INPUT_PROP_POINTER/ { touch = 1 }
     END { flush(); exit !seen }'
 }
@@ -168,7 +167,7 @@ start() {
   fi
   if [ -z "$devs" ]; then
     : > "$STATE/unavailable"
-    say "unavailable: no power or volume input devices found on this phone."
+    say "unavailable: no volume input devices found on this phone."
     say "Tell the user they cannot cancel you from the phone this session."
     return 0
   fi
@@ -181,7 +180,7 @@ start() {
     nohup bash "$0" _run "$STATE" "$tid" $devs >/dev/null 2>&1 < /dev/null &
   fi
   echo $! > "$STATE/watcher.pid"
-  say "power button, or volume up-down-up-down. Tell the user. (watching $devs)"
+  say "volume up-down-up-down within 3 seconds. Tell the user. (watching $devs)"
 }
 
 # A pid file can outlive its watcher and the pid be reused, so check that the

@@ -119,15 +119,15 @@ dropped — the phone's port is almost certainly still open. Rerun the script
 The user can cancel what you're doing on the phone from the phone itself,
 without reaching the computer:
 
-- **a power-button press**, or
-- **volume up, down, up, down** within 3 seconds (single presses are ignored, so
-  they can still change the volume).
+**volume up, down, up, down** within 3 seconds. Single presses are ignored, so
+they can still change the volume, and the power button is left alone, so
+locking the phone doesn't cancel you.
 
 `adb_connect.sh` starts the watcher (`scripts/stop_watch.sh`) and prints the
 gesture. **Tell the user the gesture as soon as you connect**, before you start
 tapping.
 
-Either gesture kills the `adb -t <id> shell` and `exec-out` commands running
+The gesture kills the `adb -t <id> shell` and `exec-out` commands running
 against that phone, and the `bash -c` script that launched them, so the
 script's later lines never run. Other adb commands (`install`, `-s <serial>`)
 are left to finish. The plugin's PreToolUse hook then refuses your next phone
@@ -148,7 +148,7 @@ The hook also refuses phone commands while **no watcher is running**: before
 the phone (adb dropped, the phone rebooted). Then rerun `adb_connect.sh`
 yourself, on its own rather than chained with phone commands, without asking
 the user; it restarts the watcher. If it fails, or says it could not start the
-watcher, stop and tell the user instead of retrying. A phone with no power or
+watcher, stop and tell the user instead of retrying. A phone with no
 volume input device gets no gesture; the script says so, and phone commands are
 allowed. Tell the user they can't cancel from the phone in that case.
 
