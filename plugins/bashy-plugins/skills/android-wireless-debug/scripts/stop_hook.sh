@@ -89,7 +89,6 @@ if mv "$STATE/cancel" "$taken" 2>/dev/null; then
   case "$FRESH" in ''|*[!0-9]*) FRESH=60 ;; esac
   if [ $(( $(date +%s) - 10#$epoch )) -le "$FRESH" ]; then
     case "$reason" in
-      power)           how="pressed the power button" ;;
       volume-sequence) how="pressed volume up-down-up-down" ;;
       *)               how="cancelled ($reason)" ;;
     esac
@@ -97,7 +96,7 @@ if mv "$STATE/cancel" "$taken" 2>/dev/null; then
   fi
 fi
 
-# The phone has no button devices: no gesture to watch for.
+# The phone has no volume input devices: no gesture to watch for.
 [ -f "$STATE/unavailable" ] && exit 0
 # The skill was never used on this machine: nothing to enforce.
 [ -f "$ENABLED" ] || exit 0

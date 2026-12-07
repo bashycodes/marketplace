@@ -1,3 +1,7 @@
+> **bashy-plugins 2.2.0: the power button no longer cancels.**
+> - Only volume up-down-up-down within 3 s is a gesture; a power press (e.g. locking the phone) does nothing. Only volume-key devices are watched, and the `power` reason is gone.
+> - Statements below about a power press stopping Claude describe earlier versions.
+
 > **1.3.0: the gesture cancels; it no longer locks.**
 > - A gesture kills Claude's running phone commands and writes a `cancel` file (reason, time, epoch; replaced by each later press). The hook refuses the next phone command once, if it comes within 60 s (`AWD_CANCEL_FRESH`), so Claude stops the task and waits for the user. Then nothing is blocked.
 > - Reconnecting deletes a cancel older than that, and any leftover 1.2.x `stop` file; a fresh cancel is kept, since Claude may be reconnecting because the cancel killed its command.
